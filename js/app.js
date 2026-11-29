@@ -3,7 +3,7 @@ import { Chess, vittoria, vittoriaPer, testoValutazione, terminale, daUci, aUci,
 import { motore } from './motore.js';
 import { Scacchiera, barra } from './scacchiera.js';
 import { analizzaPartita, costruisciRevisione, riassunto, classifica, CLASSI, SBAGLIATE } from './revisione.js';
-import { spiega, NOMI_TIPO, CONSIGLI_TIPO, commentoBreve } from './spiega.js';
+import { spiega, NOMI_TIPO, CONSIGLI_TIPO, commentoBreve, brillante } from './spiega.js';
 import { partiteLichess, partiteChessCom } from './importa.js';
 import { aiAttiva, chiediAI, promptMossa } from './ai.js';
 import * as A from './archivio.js';
@@ -146,7 +146,7 @@ function hash(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) 
 
 // ------------------------------------------------------------------ REVISIONE
 const sRev = new Scacchiera($('rev-scacchiera'));
-let rev = null, revIdx = -1, revId = null, analisiInCorso = false;
+let rev = null, revIdx = -1, revId = null, revDa = 'partite', analisiInCorso = false;
 
 async function apriPartita(meta) {
   if (analisiInCorso) { alert('Sto già analizzando una partita: aspetta che finisca.'); return; }
@@ -178,6 +178,7 @@ async function apriPartita(meta) {
   g.revIds = g.revIds || [];
   if (!g.revIds.includes(meta.id)) { g.revIds.push(meta.id); g.revisioni++; A.salva(); }
   revId = meta.id;
+  revDa = meta.sito === 'Allenatore' ? 'gioca' : 'partite';
   revIdx = -1;
   sRev.orient = p.mioColore;
   $('rev-contenuto').classList.remove('nascosto');
@@ -188,9 +189,24 @@ async function apriPartita(meta) {
 
 viste.revisione = () => { if (!rev && !analisiInCorso) $('rev-vuota').classList.remove('nascosto'); };
 
+/** Chiude la revisione e torna da dove si era partiti (Gioca o Partite) */
+function terminaRevisione() {
+  rev = null; revIdx = -1;
+  $('rev-contenuto').classList.add('nascosto');
+  vai(revDa);
+}
+function nuovaDallaRevisione() {
+  rev = null; revIdx = -1;
+  $('rev-contenuto').classList.add('nascosto');
+  vai('gioca');
+  $('gioca-nuova').click();
+}
+$('rev-termina').onclick = terminaRevisione;
+$('rev-nuova').onclick = nuovaDallaRevisione;
+
 function disegnaRiepilogo(meta) {
   const mio = rev.mioColore;
-  const righe = ['migliore', 'ottima', 'buona', 'imprecisione', 'errore', 'grave'];
+  const righe = ['brillante', 'migliore', 'ottima', 'buona', 'imprecisione', 'errore', 'grave'];
   const nomi = { w: meta.bianco || 'Bianco', b: meta.nero || 'Nero' };
   const io = c => c === mio ? ' (tu)' : '';
   const errori = rev.mosse.filter(m => m.col === mio && (m.classe === 'errore' || m.classe === 'grave'));
@@ -213,7 +229,7 @@ function disegnaMosse() {
   rev.mosse.forEach((m, i) => {
     if (m.col === 'w' || i === 0) h += `<div class="num">${m.numero}.</div>`;
     if (i === 0 && m.col === 'b') h += '<div></div>';
-    const mostra = SBAGLIATE.includes(m.classe) || m.classe === 'migliore' && false;
+    const mostra = SBAGLIATE.includes(m.classe) || m.classe === 'brillante';
     h += `<div class="m" data-i="${i}">${sanIt(m.san)} ${mostra ? badge(m.classe) : ''}</div>`;
   });
   $('rev-mosse').innerHTML = h;
@@ -244,6 +260,15 @@ function mostraMossa(i) {
     <p>Mossa ${m.numero}: ${chi.toLowerCase() === 'tu' ? 'tu hai' : "l'avversario ha"} ${m.descr} <span class="nota">(${m.sanIt})</span>.</p>
     <div class="spiega-testo">${m.righe.map(r => `<p>${r}</p>`).join('')}</div>
     ${SBAGLIATE.includes(m.classe) && aiAttiva() ? '<button id="rev-ai">Chiedi all\'AI</button><div id="rev-ai-testo"></div>' : ''}`;
+  if (revIdx === rev.mosse.length - 1) {
+    const mieiErrori = rev.mosse.filter(x => x.col === rev.mioColore && (x.classe === 'errore' || x.classe === 'grave')).length;
+    $('rev-spiegazione').insertAdjacentHTML('beforeend', `<div class="fine-revisione">
+      <b>🏁 Fine della revisione.</b> La tua precisione: <b>${pct(rev.precisione[rev.mioColore])}</b>, errori: <b>${mieiErrori}</b>.
+      ${mieiErrori ? 'I tuoi errori ora sono anche negli <b>Esercizi → I miei errori</b>.' : ''}
+      <div class="riga"><button class="primario" id="rev-fine-nuova">Nuova partita</button><button id="rev-fine-termina">✓ Termina revisione</button></div></div>`);
+    $('rev-fine-nuova').onclick = nuovaDallaRevisione;
+    $('rev-fine-termina').onclick = terminaRevisione;
+  }
   const bAi = $('rev-ai');
   if (bAi) bAi.onclick = async () => {
     bAi.disabled = true; $('rev-ai-testo').innerHTML = '<div class="ai-box">L\'AI sta scrivendo…</div>';
@@ -376,7 +401,10 @@ async function mossaGiocatore(mv) {
     }
     messaggio(`${badge(classe)} <b>${CLASSI[classe].nome}</b>: ${tua}. Era meglio ${meglio}.`);
   } else {
-    messaggio(`${badge(classe)} Tu ${tua}. ${commentoBreve(classe, meglio)}`);
+    const b = (classe === 'migliore' || classe === 'ottima')
+      ? brillante({ fenPrima, fenDopo: g.ch.fen(), mossa: m, col: m.color, pvRisposta: rDopo.pv, evPrima: pre.ev, evDopo, mio: g.mio }) : null;
+    if (b) messaggio(`<div class="spiega-titolo">${badge('brillante')} Brillante!</div><p>Tu ${tua}.</p><div class="spiega-testo">${b.righe.map(r => `<p>${r}</p>`).join('')}</div>`);
+    else messaggio(`${badge(classe)} Tu ${tua}. ${commentoBreve(classe, meglio)}`);
   }
   mossaMotore();
 }

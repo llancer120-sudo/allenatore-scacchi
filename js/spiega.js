@@ -120,6 +120,33 @@ export function spiega(d) {
   return { tipo, righe };
 }
 
+/**
+ * Mossa brillante (!!): una mossa ottima che sacrifica materiale di proposito.
+ * Dopo la mossa, seguendo la linea migliore dell'avversario, chi muove resta sotto di almeno 2 pedoni
+ * rispetto a prima, ma la posizione resta buona. -> {pezzo, righe[]} oppure null
+ */
+export function brillante({ fenPrima, fenDopo, mossa, col, pvRisposta = [], evPrima, evDopo, mio }) {
+  const prima = vittoriaPer(evPrima, col), dopoV = vittoriaPer(evDopo, col);
+  // già vinta del tutto (salvo i sacrifici che portano al matto), oppure il sacrificio non regge
+  if ((prima > 90 && !mattoPer(evDopo, col)) || dopoV < 45) return null;
+  if (mossa.promotion || mossa.san.startsWith('O-O')) return null; // promozioni e arrocchi non sono sacrifici
+  const dopo = segui(fenDopo, pvRisposta, col, 4);
+  const materialePrima = segui(fenPrima, [], col, 0).bil[0];
+  const giu = materialePrima - assestato(dopo.bil, true); // quanto materiale manca dopo la linea dell'avversario
+  if (giu < 2) return null;
+  const preso = piuPrezioso(dopo.presi.filter(p => p.chi !== col));
+  if (!preso || VALORE[preso.pezzo] < 3) return null; // il sacrificio deve essere un pezzo, non un pedone
+  const chi = (mio || col) === col ? 'Hai' : "L'avversario ha";
+  return {
+    pezzo: preso.pezzo,
+    righe: [
+      `<b>Mossa brillante!</b> ${chi} sacrificato ${ART[preso.pezzo]}: l'altro può ${'rq'.includes(preso.pezzo) ? 'prenderla' : 'prenderlo'}, ` +
+        (mattoPer(evDopo, col) ? `ma poi arriva lo <b>scacco matto</b>.` : `ma poi la posizione resta ${dopoV >= 60 ? 'migliore' : 'buona'}.`),
+      `Cosa succede se ${'rq'.includes(preso.pezzo) ? 'la' : 'lo'} prende: ${lineaParole(fenDopo, pvRisposta, 4, mio)}`,
+    ],
+  };
+}
+
 export const NOMI_TIPO = {
   'pezzo-perso': 'Pezzi lasciati in presa',
   'tattica-mancata': 'Tattiche non viste',

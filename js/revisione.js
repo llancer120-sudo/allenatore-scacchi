@@ -1,9 +1,10 @@
 // Analisi di una partita: valutazioni con Stockfish, classificazione delle mosse, precisione.
 import { Chess, terminale, vittoriaPer, mattoPer, aUci, sanIt, sanDi, fase, descrivi } from './scacchi.js';
 import { motore } from './motore.js';
-import { spiega, commentoBreve } from './spiega.js';
+import { spiega, commentoBreve, brillante } from './spiega.js';
 
 export const CLASSI = {
+  brillante: { nome: 'Brillante', segno: '!!' },
   migliore: { nome: 'Migliore', segno: '★' },
   ottima: { nome: 'Ottima', segno: '!' },
   buona: { nome: 'Buona', segno: '✓' },
@@ -97,10 +98,12 @@ export function costruisciRevisione(pgn, pos, mioColore) {
       const s = spiega({ ...voce, mossa: m, mio: mioColore });
       voce.tipo = s.tipo; voce.righe = s.righe;
     } else {
-      voce.righe = [commentoBreve(classe, voce.meglioTesto)];
+      const b = (classe === 'migliore' || classe === 'ottima') ? brillante({ ...voce, mossa: m, mio: mioColore }) : null;
+      if (b) { voce.classe = 'brillante'; voce.righe = b.righe; }
+      else voce.righe = [commentoBreve(classe, voce.meglioTesto)];
     }
     if (classe !== 'forzata') prec[col].push(precisioneMossa(perdita));
-    conti[col][classe] = (conti[col][classe] || 0) + 1;
+    conti[col][voce.classe] = (conti[col][voce.classe] || 0) + 1;
     mosse.push(voce);
   });
   return {
