@@ -366,12 +366,18 @@ async function mossaMotore() {
   turnoGiocatore();
 }
 
-function finePartita() {
+function finePartita(abbandono = false) {
   const g = gioco, ch = g.ch;
-  if (!ch.isGameOver()) return false;
+  if (!abbandono && !ch.isGameOver()) return false;
   g.finita = true; g.attesa = false;
+  g.token = Math.random(); // ferma una eventuale mossa del motore in arrivo
   let risultato = 'patta', testo = 'Patta.';
-  if (ch.isCheckmate()) {
+  if (abbandono) {
+    risultato = 'persa';
+    testo = '🏳 Hai abbandonato. Rivedi la partita per capire dove è cambiata.';
+    g.abbandonata = true;
+    try { (ch.setHeader || ch.header).call(ch, 'Result', g.mio === 'w' ? '0-1' : '1-0'); } catch {}
+  } else if (ch.isCheckmate()) {
     const vince = ch.turn() === 'w' ? 'b' : 'w';
     risultato = vince === g.mio ? 'vinta' : 'persa';
     testo = risultato === 'vinta' ? '🏆 Scacco matto: hai vinto!' : 'Scacco matto: hai perso. Rivedi la partita per capire dove.';
@@ -403,7 +409,7 @@ function pezzoIn(ch, casa) { const p = ch.get(casa); return p ? { p: 'il pedone'
 
 $('gioca-annulla').onclick = () => {
   const g = gioco;
-  if (!g || g.attesa) return;
+  if (!g || g.attesa || g.abbandonata) return;
   if (g.finita) { g.finita = false; }
   const n = g.ch.turn() === g.mio ? 2 : 1;
   for (let i = 0; i < n && g.ch.history().length; i++) g.ch.undo();
@@ -411,7 +417,14 @@ $('gioca-annulla').onclick = () => {
   messaggio('Mossa annullata.');
   if (g.ch.turn() === g.mio) turnoGiocatore(); else mossaMotore();
 };
-$('gioca-gira').onclick = () => { sGioca.gira(); if (gioco) aggiornaGioco(); };
+$('gioca-abbandona').onclick = () => {
+  const g = gioco;
+  if (!g || g.finita) return;
+  if (!g.ch.history().length) { messaggio('La partita non è ancora cominciata.'); return; }
+  if (!confirm('Vuoi abbandonare la partita? Conta come persa.')) return;
+  finePartita(true);
+};
+$('gioca-gira').onclick =() => { sGioca.gira(); if (gioco) aggiornaGioco(); };
 $('gioca-mostra-eval').onchange = () => gioco && aggiornaGioco();
 
 // ------------------------------------------------------------------ ESERCIZI
