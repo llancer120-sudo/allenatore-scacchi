@@ -136,3 +136,5 @@ ol.linea li { margin: 3px 0; }
 .vista-passata { margin-top: 8px; border-color: #5d7fb5; background: #1d2433; }
 .vista-passata button { margin-left: 6px; }
 #gioca-mosse .m { cursor: pointer; }
+
+.mosse { position: relative; }

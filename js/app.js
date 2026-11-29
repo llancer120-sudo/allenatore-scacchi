@@ -13,7 +13,14 @@ const D = () => A.dati();
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const badge = k => `<span class="badge k-${k}">${CLASSI[k].segno}</span>`;
 const dataIt = t => new Date(t).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' });
-const pct = v => v == null ? '–' : Math.round(v) + '%';
+/** Porta in vista una mossa scorrendo SOLO dentro l'elenco delle mosse: la pagina resta ferma sulla scacchiera */
+function scorriDentro(contenitore, el) {
+  if (!contenitore || !el) return;
+  const alto = el.offsetTop; // .mosse ha position: relative, quindi offsetTop è misurato dentro l'elenco
+  if (alto < contenitore.scrollTop) contenitore.scrollTop = alto;
+  else if (alto + el.offsetHeight > contenitore.scrollTop + contenitore.clientHeight) contenitore.scrollTop = alto + el.offsetHeight - contenitore.clientHeight;
+}
+const pct = v =>v == null ? '–' : Math.round(v) + '%';
 
 // ------------------------------------------------------------------ schede
 const viste = {};
@@ -229,7 +236,7 @@ function mostraMossa(i) {
   barra($('rev-eval-bianco'), $('rev-eval-testo'), ev ? vittoria(ev) : 50, ev ? testoValutazione(ev) : '0.0', sRev.orient);
   $('rev-mosse').querySelectorAll('.m').forEach(el => el.classList.toggle('corrente', +el.dataset.i === revIdx));
   const cur = $('rev-mosse').querySelector('.m.corrente');
-  if (cur) cur.scrollIntoView({ block: 'nearest' });
+  scorriDentro($('rev-mosse'), cur);
   if (!m) { $('rev-spiegazione').innerHTML = 'Posizione iniziale. Usa ▶ o le frecce della tastiera, oppure <b>Prossimo errore</b>.'; return; }
   const chi = m.col === rev.mioColore ? 'Tu' : "L'avversario";
   $('rev-spiegazione').innerHTML = `
@@ -279,6 +286,7 @@ viste.gioca = () => {
 $('gioca-nuova').onclick = () => {
   let mio = $('gioca-colore').value;
   if (mio === 'r') mio = Math.random() < .5 ? 'w' : 'b';
+  window.scrollTo({ top: 0, behavior: 'smooth' }); // la scacchiera in vista
   gioco = { ch: new Chess(), mio, livello: +$('gioca-livello').value, token: Math.random(), errori: 0, finita: false, aiuti: 0 };
   sGioca.orient = mio;
   messaggio(`Nuova partita: giochi con il <b>${mio === 'w' ? 'Bianco' : 'Nero'}</b>, livello ${$('gioca-livello').selectedOptions[0].textContent}.`);
@@ -314,7 +322,7 @@ function aggiornaGioco(frecce = []) {
   $('gioca-mosse').innerHTML = h;
   $('gioca-mosse').querySelectorAll('.m').forEach(el => el.onclick = () => vistaGioco(+el.dataset.i + 1));
   const corrente = $('gioca-mosse').querySelector('.m.corrente');
-  if (corrente) corrente.scrollIntoView({ block: 'nearest' });
+  scorriDentro($('gioca-mosse'), corrente);
   const vedi = $('gioca-mostra-eval').checked && gioco.ev;
   barra($('gioca-eval-bianco'), $('gioca-eval-testo'), vedi ? vittoria(gioco.ev) : 50, vedi ? testoValutazione(gioco.ev) : '', sGioca.orient);
 }
