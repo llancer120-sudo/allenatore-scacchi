@@ -1,5 +1,5 @@
 // Analisi di una partita: valutazioni con Stockfish, classificazione delle mosse, precisione.
-import { Chess, terminale, vittoriaPer, mattoPer, aUci, sanIt, sanDi, fase } from './scacchi.js';
+import { Chess, terminale, vittoriaPer, mattoPer, aUci, sanIt, sanDi, fase, descrivi } from './scacchi.js';
 import { motore } from './motore.js';
 import { spiega, commentoBreve } from './spiega.js';
 
@@ -90,12 +90,14 @@ export function costruisciRevisione(pgn, pos, mioColore) {
       fenPrima: m.before, fenDopo: m.after, numero: Math.floor(i / 2) + 1,
       evPrima: prima.e, evDopo: dopo.e, best: prima.b, bestSan, pvBest: prima.p, pvRisposta: dopo.p,
       perdita, classe, fase: fase(m.before),
+      descr: descrivi(m.before, uci, 'pass'),
+      meglioTesto: prima.b ? `<b>${descrivi(m.before, prima.b)}</b> <span class="nota">(${bestSan})</span>` : '',
     };
     if (SBAGLIATE.includes(classe)) {
-      const s = spiega({ ...voce, mossa: m });
+      const s = spiega({ ...voce, mossa: m, mio: mioColore });
       voce.tipo = s.tipo; voce.righe = s.righe;
     } else {
-      voce.righe = [commentoBreve(classe, bestSan)];
+      voce.righe = [commentoBreve(classe, voce.meglioTesto)];
     }
     if (classe !== 'forzata') prec[col].push(precisioneMossa(perdita));
     conti[col][classe] = (conti[col][classe] || 0) + 1;

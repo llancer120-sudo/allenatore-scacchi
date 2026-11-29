@@ -1,5 +1,5 @@
 // Allenatore di scacchi: collega le schede (Oggi, Partite, Revisione, Gioca, Esercizi, Statistiche, Impostazioni).
-import { Chess, vittoria, vittoriaPer, testoValutazione, terminale, daUci, aUci, sanIt, sanDi, giocaUci, fase } from './scacchi.js';
+import { Chess, vittoria, vittoriaPer, testoValutazione, terminale, daUci, aUci, sanIt, sanDi, giocaUci, fase, descrivi } from './scacchi.js';
 import { motore } from './motore.js';
 import { Scacchiera, barra } from './scacchiera.js';
 import { analizzaPartita, costruisciRevisione, riassunto, classifica, CLASSI, SBAGLIATE } from './revisione.js';
@@ -233,7 +233,8 @@ function mostraMossa(i) {
   if (!m) { $('rev-spiegazione').innerHTML = 'Posizione iniziale. Usa ▶ o le frecce della tastiera, oppure <b>Prossimo errore</b>.'; return; }
   const chi = m.col === rev.mioColore ? 'Tu' : "L'avversario";
   $('rev-spiegazione').innerHTML = `
-    <div class="spiega-titolo">${badge(m.classe)} ${chi}: ${m.numero}${m.col === 'w' ? '.' : '…'} ${m.sanIt} — ${CLASSI[m.classe].nome}</div>
+    <div class="spiega-titolo">${badge(m.classe)} ${CLASSI[m.classe].nome}</div>
+    <p>Mossa ${m.numero}: ${chi.toLowerCase() === 'tu' ? 'tu hai' : "l'avversario ha"} ${m.descr} <span class="nota">(${m.sanIt})</span>.</p>
     <div class="spiega-testo">${m.righe.map(r => `<p>${r}</p>`).join('')}</div>
     ${SBAGLIATE.includes(m.classe) && aiAttiva() ? '<button id="rev-ai">Chiedi all\'AI</button><div id="rev-ai-testo"></div>' : ''}`;
   const bAi = $('rev-ai');
@@ -326,12 +327,14 @@ async function mossaGiocatore(mv) {
   const perdita = Math.max(0, vittoriaPer(pre.ev, m.color) - vittoriaPer(evDopo, m.color));
   const classe = classifica(perdita, aUci(m), pre.r.best, new Chess(fenPrima).moves().length === 1, pre.ev, evDopo, m.color);
   const bestSan = pre.r.best ? sanIt(sanDi(fenPrima, pre.r.best)) : '';
+  const meglio = pre.r.best ? `<b>${descrivi(fenPrima, pre.r.best)}</b> <span class="nota">(${bestSan})</span>` : '';
+  const tua = `hai ${descrivi(fenPrima, aUci(m), 'pass')} <span class="nota">(${sanIt(m.san)})</span>`;
   if (SBAGLIATE.includes(classe)) {
-    const s = spiega({ fenPrima, fenDopo: g.ch.fen(), mossa: m, col: m.color, best: pre.r.best, pvBest: pre.r.pv, pvRisposta: rDopo.pv, evPrima: pre.ev, evDopo, classe });
+    const s = spiega({ fenPrima, fenDopo: g.ch.fen(), mossa: m, col: m.color, best: pre.r.best, pvBest: pre.r.pv, pvRisposta: rDopo.pv, evPrima: pre.ev, evDopo, classe, mio: g.mio });
     if (classe !== 'imprecisione') g.errori++;
     if ($('gioca-avvisi').checked && classe !== 'imprecisione') {
-      const b = daUci(pre.r.best);
-      messaggio(`<div class="spiega-titolo">${badge(classe)} ${sanIt(m.san)}: ${CLASSI[classe].nome}</div>
+      messaggio(`<div class="spiega-titolo">${badge(classe)} ${CLASSI[classe].nome}</div>
+        <p>Tu ${tua}.</p>
         <div class="spiega-testo">${s.righe.map(r => `<p>${r}</p>`).join('')}</div>
         <div class="riga"><button id="g-riprova" class="primario">Riprova la mossa</button><button id="g-continua">Continua così</button></div>`);
       aggiornaGioco([{ from: m.from, to: m.to, colore: '#c9372c', opacita: '.6' }]);
@@ -344,9 +347,9 @@ async function mossaGiocatore(mv) {
       $('g-continua').onclick = () => { messaggio('Va bene, si continua.'); mossaMotore(); };
       return;
     }
-    messaggio(`${badge(classe)} ${sanIt(m.san)}: ${CLASSI[classe].nome}. Era meglio <b>${bestSan}</b>.`);
+    messaggio(`${badge(classe)} <b>${CLASSI[classe].nome}</b>: ${tua}. Era meglio ${meglio}.`);
   } else {
-    messaggio(`${badge(classe)} ${sanIt(m.san)}: ${commentoBreve(classe, bestSan)}`);
+    messaggio(`${badge(classe)} Tu ${tua}. ${commentoBreve(classe, meglio)}`);
   }
   mossaMotore();
 }
@@ -498,7 +501,7 @@ function nuovoErrore() {
   es = { tipo: 'errori', ch, col: m.col, m, sbagliato: false, finito: false };
   sEs.orient = m.col;
   testoEs(`<h2>Una tua partita${avv ? ' contro ' + esc(avv) : ''}: trova la mossa giusta</h2>
-    <p>Muove il ${m.col === 'w' ? 'Bianco' : 'Nero'}. In partita avevi giocato <b>${m.sanIt}</b> (${CLASSI[m.classe].nome.toLowerCase()}).</p>`);
+    <p>Muove il ${m.col === 'w' ? 'Bianco' : 'Nero'}. In partita avevi ${m.descr} <span class="nota">(${m.sanIt})</span>: era un ${CLASSI[m.classe].nome.toLowerCase()}. Trova la mossa giusta.</p>`);
   sEs.imposta({ ch, ultima: null, mobile: m.col, frecce: [], segni: [] });
 }
 

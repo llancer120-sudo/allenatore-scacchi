@@ -81,6 +81,50 @@ export function lineaIt(fen, pv, quante = 5) {
   return parti.join(' ');
 }
 
+// ---- mosse spiegate a parole ("sposta il cavallo da g1 a f3") ----
+const VERBI = {
+  sposta: ['spostare', 'sposti', 'sposta', 'spostato'],
+  prende: ['prendere', 'prendi', 'prende', 'preso'],
+  arrocca: ['arroccare', 'arrocchi', 'arrocca', 'arroccato'],
+  promuove: ['promuovere', 'promuovi', 'promuove', 'promosso'],
+  da: ['dare', 'dai', 'dà', 'dato'],
+};
+const FORME = { inf: 0, tu: 1, lui: 2, pass: 3 };
+
+/** forma: 'inf' (spostare…), 'tu' (sposti…), 'lui' (sposta…), 'pass' (spostato…) */
+export function descrivi(fen, uci, forma = 'inf') {
+  if (!uci) return '';
+  const ch = new Chess(fen);
+  const m = giocaUci(ch, uci);
+  if (!m) return uci;
+  const v = k => VERBI[k][FORME[forma]];
+  let t;
+  if (m.flags.includes('k')) t = `${v('arrocca')} corto, con il re in ${m.to} al riparo dietro i pedoni`;
+  else if (m.flags.includes('q')) t = `${v('arrocca')} lungo, con il re in ${m.to}`;
+  else if (m.promotion) t = `${v('promuove')} il pedone a ${NOME[m.promotion]} in ${m.to}` + (m.captured ? `, prendendo ${ART[m.captured]}` : '');
+  else if (m.captured) t = `${v('prende')} ${ART[m.captured]} in ${m.to} con ${ART[m.piece]} da ${m.from}`;
+  else t = `${v('sposta')} ${ART[m.piece]} da ${m.from} a ${m.to}`;
+  if (ch.isCheckmate()) t += ` e ${v('da')} scacco matto`;
+  else if (ch.inCheck()) t += ` e ${v('da')} scacco`;
+  return t;
+}
+
+/** Linea del motore spiegata passo per passo (HTML). mio = colore del giocatore, per scrivere "Tu" */
+export function lineaParole(fen, pv, quante = 4, mio = null) {
+  const ch = new Chess(fen);
+  const passi = [];
+  for (const uci of (pv || []).slice(0, quante)) {
+    const col = ch.turn();
+    const tu = mio && col === mio;
+    const chi = mio ? (tu ? 'Tu' : "L'avversario") : (col === 'w' ? 'Il Bianco' : 'Il Nero');
+    const d = descrivi(ch.fen(), uci, tu ? 'tu' : 'lui');
+    const m = giocaUci(ch, uci);
+    if (!m) break;
+    passi.push(`${chi} ${d} <span class="nota">(${sanIt(m.san)})</span>`);
+  }
+  return passi.length ? '<ol class="linea">' + passi.map(p => `<li>${p}</li>`).join('') + '</ol>' : '';
+}
+
 /** Materiale (in pedoni) del Bianco meno quello del Nero */
 export function bilancio(ch) {
   let s = 0;
