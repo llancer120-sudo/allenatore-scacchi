@@ -242,7 +242,8 @@ function mostraMossa(i) {
   const m = rev.mosse[revIdx];
   const ch = new Chess(m ? m.fenDopo : rev.fenIniziale);
   const frecce = [];
-  if (m && SBAGLIATE.includes(m.classe) && m.best) {
+  // freccia verde della mossa migliore ogni volta che non è stata giocata proprio quella
+  if (m && m.best && m.uci !== m.best && !['migliore', 'brillante', 'forzata'].includes(m.classe)) {
     const b = daUci(m.best);
     frecce.push({ from: b.from, to: b.to, colore: '#2f8f2f' });
   }
