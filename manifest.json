@@ -1,0 +1,14 @@
+{
+  "name": "Allenatore di scacchi",
+  "short_name": "Scacchi",
+  "description": "Revisione delle partite, esercizi e allenamento guidato, gratis.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#161512",
+  "theme_color": "#0f0e0c",
+  "lang": "it",
+  "icons": [
+    { "src": "icona.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

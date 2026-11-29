@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Allenatore di scacchi</title>
+<meta name="description" content="Revisione delle partite e allenamento guidato, gratis, in italiano.">
+<meta name="theme-color" content="#0f0e0c">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icona.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <div class="titolo">♞ Allenatore di scacchi</div>
+  <nav id="schede">
+    <button data-vista="oggi" class="attiva">Oggi</button>
+    <button data-vista="partite">Partite</button>
+    <button data-vista="revisione">Revisione</button>
+    <button data-vista="gioca">Gioca</button>
+    <button data-vista="esercizi">Esercizi</button>
+    <button data-vista="statistiche">Statistiche</button>
+    <button data-vista="impostazioni">⚙</button>
+  </nav>
+</header>
+
+<main>
+  <!-- OGGI: la scheda di allenamento -->
+  <section id="vista-oggi" class="vista attiva">
+    <div id="oggi-testa" class="pannello"></div>
+    <div id="oggi-scheda"></div>
+    <div id="oggi-settimana" class="pannello"></div>
+  </section>
+
+  <!-- LE MIE PARTITE -->
+  <section id="vista-partite" class="vista">
+    <div class="pannello">
+      <h2>Prendi le tue partite</h2>
+      <div class="riga">
+        <select id="sito"><option value="lichess">Lichess</option><option value="chesscom">Chess.com</option></select>
+        <input id="utente" placeholder="Il tuo nome utente" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button id="carica" class="primario">Carica partite</button>
+      </div>
+      <p class="nota">Usa le API pubbliche e gratuite di Lichess e Chess.com: non serve password.</p>
+      <details>
+        <summary>Oppure incolla una partita (PGN)</summary>
+        <textarea id="pgn" rows="6" placeholder="[Event &quot;...&quot;] 1. e4 e5 2. Cf3 ..."></textarea>
+        <div class="riga">
+          <label>Io giocavo con <select id="pgn-colore"><option value="w">il Bianco</option><option value="b">il Nero</option></select></label>
+          <button id="analizza-pgn" class="primario">Analizza</button>
+        </div>
+      </details>
+    </div>
+    <div id="elenco-partite"></div>
+  </section>
+
+  <!-- REVISIONE -->
+  <section id="vista-revisione" class="vista">
+    <div id="rev-vuota" class="pannello">Scegli una partita da <b>Le mie partite</b> per vederne la revisione.</div>
+    <div id="rev-avanzamento" class="pannello nascosto">
+      <div>Analizzo la partita… <span id="rev-perc">0%</span></div>
+      <div class="barra"><div id="rev-barra"></div></div>
+      <p class="nota">Il motore Stockfish gira nel tuo browser: di solito bastano pochi secondi.</p>
+    </div>
+    <div id="rev-contenuto" class="layout nascosto">
+      <div class="colonna-scacchiera">
+        <div class="con-barra">
+          <div class="barra-valutazione"><div id="rev-eval-bianco"></div><span id="rev-eval-testo"></span></div>
+          <div id="rev-scacchiera" class="scacchiera"></div>
+        </div>
+        <div class="comandi">
+          <button id="rev-inizio" title="Inizio">⏮</button>
+          <button id="rev-indietro" title="Indietro">◀</button>
+          <button id="rev-avanti" title="Avanti">▶</button>
+          <button id="rev-fine" title="Fine">⏭</button>
+          <button id="rev-errore" class="primario">Prossimo errore</button>
+          <button id="rev-gira" title="Gira la scacchiera">⇅</button>
+        </div>
+      </div>
+      <div class="colonna-info">
+        <div id="rev-spiegazione" class="pannello"></div>
+        <div id="rev-riepilogo" class="pannello"></div>
+        <div id="rev-mosse" class="pannello mosse"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ALLENATI -->
+  <section id="vista-gioca" class="vista">
+    <div class="layout">
+      <div class="colonna-scacchiera">
+        <div class="con-barra">
+          <div class="barra-valutazione"><div id="gioca-eval-bianco"></div><span id="gioca-eval-testo"></span></div>
+          <div id="gioca-scacchiera" class="scacchiera"></div>
+        </div>
+        <div class="comandi">
+          <button id="gioca-nuova" class="primario">Nuova partita</button>
+          <button id="gioca-aiuto">Suggerimento</button>
+          <button id="gioca-annulla">Annulla mossa</button>
+          <button id="gioca-gira" title="Gira la scacchiera">⇅</button>
+        </div>
+      </div>
+      <div class="colonna-info">
+        <div class="pannello">
+          <h2>Gioca con l'allenatore</h2>
+          <div class="riga">
+            <label>Colore <select id="gioca-colore"><option value="w">Bianco</option><option value="b">Nero</option><option value="r">A caso</option></select></label>
+            <label>Livello <select id="gioca-livello">
+              <option value="0">1 – principiante</option><option value="3">2</option><option value="6" selected>3</option>
+              <option value="9">4</option><option value="12">5</option><option value="16">6</option><option value="20">7 – massimo</option>
+            </select></label>
+          </div>
+          <label class="spunta"><input type="checkbox" id="gioca-avvisi" checked> Avvisami subito quando sbaglio</label>
+          <label class="spunta"><input type="checkbox" id="gioca-mostra-eval"> Mostra la valutazione</label>
+        </div>
+        <div id="gioca-messaggio" class="pannello">Premi <b>Nuova partita</b>. Dopo ogni tua mossa l'allenatore ti dice se era un errore e perché.</div>
+        <div id="gioca-mosse" class="pannello mosse"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ESERCIZI -->
+  <section id="vista-esercizi" class="vista">
+    <div class="layout">
+      <div class="colonna-scacchiera">
+        <div id="es-scacchiera" class="scacchiera"></div>
+        <div class="comandi">
+          <button id="es-aiuto">Mostra la soluzione</button>
+          <button id="es-prossimo" class="primario">Prossimo esercizio</button>
+        </div>
+      </div>
+      <div class="colonna-info">
+        <div class="pannello">
+          <div class="riga">
+            <label>Tipo di esercizio
+              <select id="es-tipo">
+                <option value="tattica">Tattica (puzzle di Lichess)</option>
+                <option value="errori">I miei errori</option>
+              </select>
+            </label>
+            <label id="es-tema-box">Tema
+              <select id="es-tema">
+                <option value="auto">Scelto in base ai tuoi errori</option>
+                <option value="mix">Misto</option>
+                <option value="hangingPiece">Pezzi in presa</option>
+                <option value="fork">Forchette</option>
+                <option value="pin">Inchiodature</option>
+                <option value="mateIn1">Matto in 1</option>
+                <option value="mateIn2">Matto in 2</option>
+                <option value="opening">Apertura</option>
+                <option value="endgame">Finali</option>
+                <option value="defensiveMove">Difesa</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div id="es-testo" class="pannello"></div>
+        <div id="es-conto" class="pannello nota"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- STATISTICHE -->
+  <section id="vista-statistiche" class="vista">
+    <div id="stat-contenuto"></div>
+  </section>
+
+  <!-- IMPOSTAZIONI -->
+  <section id="vista-impostazioni" class="vista">
+    <div class="pannello">
+      <h2>Analisi</h2>
+      <label>Profondità del motore
+        <select id="imp-profondita">
+          <option value="12">Veloce</option><option value="16" selected>Normale</option><option value="20">Accurata (più lenta)</option>
+        </select>
+      </label>
+    </div>
+    <div class="pannello">
+      <h2>Allenatore AI (facoltativo)</h2>
+      <p>L'app funziona anche senza. Se hai un'AI tua (per esempio Ollama su un tuo PC), puoi collegarla: comparirà il pulsante <b>Chiedi all'AI</b> per avere spiegazioni più discorsive.</p>
+      <label>Indirizzo (compatibile OpenAI)<input id="imp-ai-url" placeholder="es. http://localhost:11434/v1" autocomplete="off" spellcheck="false"></label>
+      <label>Modello<input id="imp-ai-modello" placeholder="es. qwen2.5:7b" autocomplete="off" spellcheck="false"></label>
+      <label>Chiave (solo se la tua AI la chiede)<input id="imp-ai-chiave" type="password" autocomplete="off"></label>
+      <div class="riga"><button id="imp-ai-prova">Prova il collegamento</button><span id="imp-ai-esito"></span></div>
+      <p class="nota">Tutto resta salvato solo in questo browser.</p>
+    </div>
+    <div class="pannello">
+      <h2>Dati</h2>
+      <p id="imp-dati"></p>
+      <button id="imp-cancella" class="pericolo">Cancella le partite analizzate</button>
+    </div>
+    <div class="pannello nota">
+      Motore: Stockfish (GPL). Pezzi: cburnett (CC BY-SA 3.0), da Lichess. Regole: chess.js (BSD).
+      Partite da API pubbliche di Lichess e Chess.com. Progetto indipendente, non legato a Lichess o Chess.com.
+    </div>
+  </section>
+</main>
+
+<div id="promozione" class="nascosto"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
