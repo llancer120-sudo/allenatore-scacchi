@@ -132,3 +132,7 @@ ol.linea { margin: 4px 0 4px 1.2em; padding: 0; }
 ol.linea li { margin: 3px 0; }
 .legenda summary { cursor: pointer; font-weight: 600; }
 .legenda p { font-size: .9em; margin: 6px 0; }
+
+.vista-passata { margin-top: 8px; border-color: #5d7fb5; background: #1d2433; }
+.vista-passata button { margin-left: 6px; }
+#gioca-mosse .m { cursor: pointer; }

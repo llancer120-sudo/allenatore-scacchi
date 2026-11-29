@@ -289,13 +289,32 @@ $('gioca-nuova').onclick = () => {
 function messaggio(h) { $('gioca-messaggio').innerHTML = h; }
 
 function aggiornaGioco(frecce = []) {
-  const ch = gioco.ch;
+  const g = gioco, ch = g.ch;
   const st = ch.history({ verbose: true });
-  const u = st[st.length - 1];
-  sGioca.imposta({ ch, ultima: u ? { from: u.from, to: u.to } : null, mobile: !gioco.finita && !gioco.attesa && ch.turn() === gioco.mio ? gioco.mio : null, frecce });
+  if (g.vista != null && g.vista >= st.length) g.vista = null;
+  const v = g.vista; // null = posizione attuale; altrimenti numero di mosse giocate da mostrare
+  if (v == null) {
+    const u = st[st.length - 1];
+    sGioca.imposta({ ch, ultima: u ? { from: u.from, to: u.to } : null, mobile: !g.finita && !g.attesa && ch.turn() === g.mio ? g.mio : null, frecce });
+    $('gioca-vista').classList.add('nascosto');
+  } else {
+    const u = st[v - 1];
+    const vecchia = new Chess(v === 0 ? st[0].before : u.after);
+    sGioca.imposta({ ch: vecchia, ultima: u ? { from: u.from, to: u.to } : null, mobile: null, frecce: [] });
+    $('gioca-vista').innerHTML = `👀 Stai guardando ${v === 0 ? "l'inizio della partita" : `la mossa ${Math.floor((v - 1) / 2) + 1}: ${u.color === g.mio ? 'tu hai' : "il computer ha"} ${descrivi(u.before, aUci(u), 'pass')} <span class="nota">(${sanIt(u.san)})</span>`}. <button id="gioca-torna" class="primario">Torna alla partita ⏭</button>`;
+    $('gioca-vista').classList.remove('nascosto');
+    $('gioca-torna').onclick = () => vistaGioco(null);
+  }
   let h = '';
-  st.forEach((m, i) => { if (m.color === 'w') h += `<div class="num">${Math.floor(i / 2) + 1}.</div>`; h += `<div class="m">${sanIt(m.san)}</div>`; });
+  st.forEach((m, i) => {
+    if (m.color === 'w') h += `<div class="num">${Math.floor(i / 2) + 1}.</div>`;
+    const cur = v == null ? i === st.length - 1 : i === v - 1;
+    h += `<div class="m${cur ? ' corrente' : ''}" data-i="${i}">${sanIt(m.san)}</div>`;
+  });
   $('gioca-mosse').innerHTML = h;
+  $('gioca-mosse').querySelectorAll('.m').forEach(el => el.onclick = () => vistaGioco(+el.dataset.i + 1));
+  const corrente = $('gioca-mosse').querySelector('.m.corrente');
+  if (corrente) corrente.scrollIntoView({ block: 'nearest' });
   const vedi = $('gioca-mostra-eval').checked && gioco.ev;
   barra($('gioca-eval-bianco'), $('gioca-eval-testo'), vedi ? vittoria(gioco.ev) : 50, vedi ? testoValutazione(gioco.ev) : '', sGioca.orient);
 }
@@ -365,6 +384,7 @@ async function mossaMotore() {
   if (tok !== gioco.token || !r.best) return;
   giocaUci(g.ch, r.best);
   g.attesa = false;
+  g.vista = null; // dopo la mossa del computer si torna alla posizione attuale
   if (finePartita()) return;
   turnoGiocatore();
 }
@@ -400,6 +420,7 @@ function finePartita(abbandono = false) {
 $('gioca-aiuto').onclick = async () => {
   const g = gioco;
   if (!g || g.finita || g.attesa || g.ch.turn() !== g.mio) return;
+  g.vista = null;
   g.aiuti++;
   messaggio('Cerco la mossa migliore…');
   const pre = await g.analisi;
@@ -427,6 +448,25 @@ $('gioca-abbandona').onclick = () => {
   if (!confirm('Vuoi abbandonare la partita? Conta come persa.')) return;
   finePartita(true);
 };
+/** Guarda una posizione passata della partita (k = mosse giocate da mostrare, null = posizione attuale) */
+function vistaGioco(k) {
+  const g = gioco;
+  if (!g) return;
+  const n = g.ch.history().length;
+  g.vista = k == null || k >= n ? null : Math.max(0, k);
+  aggiornaGioco();
+}
+const posGioco = () => gioco ? (gioco.vista ?? gioco.ch.history().length) : 0;
+$('gioca-inizio').onclick = () => vistaGioco(0);
+$('gioca-indietro').onclick = () => vistaGioco(posGioco() - 1);
+$('gioca-avanti').onclick = () => vistaGioco(posGioco() + 1);
+$('gioca-fine').onclick = () => vistaGioco(null);
+document.addEventListener('keydown', e => {
+  if (!$('vista-gioca').classList.contains('attiva') || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  if (e.key === 'ArrowLeft') vistaGioco(posGioco() - 1);
+  if (e.key === 'ArrowRight') vistaGioco(posGioco() + 1);
+});
+
 $('gioca-gira').onclick =() => { sGioca.gira(); if (gioco) aggiornaGioco(); };
 $('gioca-mostra-eval').onchange = () => gioco && aggiornaGioco();
 
