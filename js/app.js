@@ -236,8 +236,69 @@ function disegnaMosse() {
   $('rev-mosse').querySelectorAll('.m').forEach(el => el.onclick = () => mostraMossa(+el.dataset.i));
 }
 
+// ---- "Guarda sulla scacchiera": fa vedere sulla scacchiera, mossa per mossa, la linea spiegata nel testo
+let linea = null; // {ol, fen, pv, titolo, passo, timer}
+function fermaAuto() { if (linea && linea.timer) { clearInterval(linea.timer); linea.timer = null; } }
+function chiudiLinea() {
+  fermaAuto();
+  if (linea) linea.ol.querySelectorAll('li').forEach(li => li.classList.remove('in-scena'));
+  linea = null;
+  $('rev-linea').classList.add('nascosto');
+}
+function apriLinea(ol, passo) {
+  chiudiLinea();
+  const prima = ol.previousElementSibling ? ol.previousElementSibling.textContent.trim().replace(/:$/, '') : '';
+  linea = { ol, fen: ol.dataset.fen, pv: ol.dataset.pv.split(' ').filter(Boolean), titolo: prima || 'La linea spiegata', passo: 0, timer: null };
+  passoLinea(passo);
+  // sul telefono la scacchiera sta sopra la spiegazione: riportala in vista
+  const r = $('rev-scacchiera').getBoundingClientRect();
+  const testa = document.querySelector('header') ? document.querySelector('header').offsetHeight : 0;
+  if (r.top < testa || r.bottom > window.innerHeight) window.scrollTo({ top: window.scrollY + r.top - testa - 8, behavior: 'smooth' });
+}
+function passoLinea(k) {
+  if (!linea) return;
+  const { pv } = linea;
+  linea.passo = Math.max(0, Math.min(pv.length, k));
+  const ch = new Chess(linea.fen);
+  let u = null;
+  for (let j = 0; j < linea.passo; j++) u = giocaUci(ch, pv[j]);
+  const prossima = linea.passo < pv.length ? daUci(pv[linea.passo]) : null;
+  sRev.imposta({ ch, ultima: u ? { from: u.from, to: u.to } : null, mobile: null, segni: [],
+    frecce: prossima ? [{ from: prossima.from, to: prossima.to, colore: '#1d6fd1' }] : [] });
+  const voci = linea.ol.querySelectorAll('li');
+  voci.forEach((li, j) => li.classList.toggle('in-scena', j === linea.passo - 1));
+  const ora = linea.passo === 0
+    ? 'Posizione di partenza. La <b>freccia blu</b> è la prossima mossa: premi ▶.'
+    : voci[linea.passo - 1].innerHTML + (linea.passo === pv.length ? ' <span class="nota">(fine della linea)</span>' : '');
+  const auto = !!linea.timer;
+  $('rev-linea').innerHTML = `
+    <div><b>♟ Sulla scacchiera:</b> ${esc(linea.titolo)} <span class="nota">· mossa ${linea.passo} di ${pv.length}</span></div>
+    <div class="linea-ora">${ora}</div>
+    <div class="comandi">
+      <button id="lin-indietro" title="Indietro">◀</button>
+      <button id="lin-avanti" class="primario" title="Avanti">▶</button>
+      <button id="lin-auto">${auto ? '⏸ Pausa' : '⏵ Rivedi tutta'}</button>
+      <button id="lin-chiudi">✕ Torna alla partita</button>
+    </div>`;
+  $('rev-linea').classList.remove('nascosto');
+  $('lin-indietro').onclick = () => { fermaAuto(); passoLinea(linea.passo - 1); };
+  $('lin-avanti').onclick = () => { fermaAuto(); passoLinea(linea.passo + 1); };
+  $('lin-chiudi').onclick = () => mostraMossa(revIdx);
+  $('lin-auto').onclick = () => {
+    if (linea.timer) { fermaAuto(); passoLinea(linea.passo); return; }
+    if (linea.passo >= pv.length) passoLinea(0);
+    linea.timer = setInterval(() => {
+      if (!linea) return;
+      if (linea.passo >= linea.pv.length) { fermaAuto(); passoLinea(linea.passo); return; }
+      passoLinea(linea.passo + 1);
+    }, 1300);
+    passoLinea(linea.passo);
+  };
+}
+
 function mostraMossa(i) {
   if (!rev) return;
+  chiudiLinea();
   revIdx = Math.max(-1, Math.min(rev.mosse.length - 1, i));
   const m = rev.mosse[revIdx];
   const ch = new Chess(m ? m.fenDopo : rev.fenIniziale);
@@ -261,6 +322,15 @@ function mostraMossa(i) {
     <p>Mossa ${m.numero}: ${chi.toLowerCase() === 'tu' ? 'tu hai' : "l'avversario ha"} ${m.descr} <span class="nota">(${m.sanIt})</span>.</p>
     <div class="spiega-testo">${m.righe.map(r => `<p>${r}</p>`).join('')}</div>
     ${SBAGLIATE.includes(m.classe) && aiAttiva() ? '<button id="rev-ai">Chiedi all\'AI</button><div id="rev-ai-testo"></div>' : ''}`;
+  // sotto ogni linea spiegata: il pulsante per vederla sulla scacchiera; ogni passo si può anche toccare
+  $('rev-spiegazione').querySelectorAll('ol.linea[data-pv]').forEach(ol => {
+    if (!ol.dataset.pv) return;
+    const b = document.createElement('button');
+    b.className = 'guarda'; b.innerHTML = '♟ Guarda sulla scacchiera';
+    b.onclick = () => apriLinea(ol, 0);
+    ol.after(b);
+    ol.querySelectorAll('li').forEach((li, j) => li.onclick = () => apriLinea(ol, j + 1));
+  });
   if (revIdx === rev.mosse.length - 1) {
     const mieiErrori = rev.mosse.filter(x => x.col === rev.mioColore && (x.classe === 'errore' || x.classe === 'grave')).length;
     $('rev-spiegazione').insertAdjacentHTML('beforeend', `<div class="fine-revisione">
@@ -291,6 +361,12 @@ $('rev-errore').onclick = () => {
 };
 document.addEventListener('keydown', e => {
   if (!$('vista-revisione').classList.contains('attiva') || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  if (linea) { // mentre si guarda una linea, le frecce scorrono la linea
+    if (e.key === 'ArrowLeft') { fermaAuto(); passoLinea(linea.passo - 1); }
+    if (e.key === 'ArrowRight') { fermaAuto(); passoLinea(linea.passo + 1); }
+    if (e.key === 'Escape') mostraMossa(revIdx);
+    return;
+  }
   if (e.key === 'ArrowLeft') mostraMossa(revIdx - 1);
   if (e.key === 'ArrowRight') mostraMossa(revIdx + 1);
 });

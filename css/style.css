@@ -130,6 +130,14 @@ button:disabled { opacity: .5; cursor: default; }
 
 ol.linea { margin: 4px 0 4px 1.2em; padding: 0; }
 ol.linea li { margin: 3px 0; }
+/* "Guarda sulla scacchiera" nella revisione */
+#rev-spiegazione ol.linea li { cursor: pointer; border-radius: 5px; padding: 1px 4px; }
+#rev-spiegazione ol.linea li:hover { background: var(--morbido); }
+#rev-spiegazione ol.linea li.in-scena { background: #1d2a40; box-shadow: inset 3px 0 0 #1d6fd1; }
+button.guarda { margin: 2px 0 8px; }
+.linea-barra { margin-top: 8px; border-color: #1d6fd1; background: #1d2433; }
+.linea-ora { margin: 6px 0; min-height: 2.6em; }
+.linea-barra .comandi { margin-top: 4px; }
 .legenda summary { cursor: pointer; font-weight: 600; }
 .legenda p { font-size: .9em; margin: 6px 0; }
 

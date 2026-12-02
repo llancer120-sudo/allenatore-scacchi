@@ -112,7 +112,7 @@ export function descrivi(fen, uci, forma = 'inf') {
 /** Linea del motore spiegata passo per passo (HTML). mio = colore del giocatore, per scrivere "Tu" */
 export function lineaParole(fen, pv, quante = 4, mio = null) {
   const ch = new Chess(fen);
-  const passi = [];
+  const passi = [], usate = [];
   for (const uci of (pv || []).slice(0, quante)) {
     const col = ch.turn();
     const tu = mio && col === mio;
@@ -121,8 +121,10 @@ export function lineaParole(fen, pv, quante = 4, mio = null) {
     const m = giocaUci(ch, uci);
     if (!m) break;
     passi.push(`${chi} ${d} <span class="nota">(${sanIt(m.san)})</span>`);
+    usate.push(uci);
   }
-  return passi.length ? '<ol class="linea">' + passi.map(p => `<li>${p}</li>`).join('') + '</ol>' : '';
+  // data-fen e data-pv servono al pulsante "Guarda sulla scacchiera" della revisione
+  return passi.length ? `<ol class="linea" data-fen="${fen}" data-pv="${usate.join(' ')}">` + passi.map(p => `<li>${p}</li>`).join('') + '</ol>' : '';
 }
 
 /** Materiale (in pedoni) del Bianco meno quello del Nero */
